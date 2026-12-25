@@ -44,6 +44,8 @@ cp .env.example .env
 
 `./start.sh` usa Docker Compose quando ele existe. Sem Docker, o script prepara o Postgres local, gera a tela e sobe um único processo em http://localhost:8000.
 
+Para ler fotos e PDFs digitalizados no computador, instale o Tesseract com o idioma português e o Poppler (`tesseract-ocr`, `tesseract-ocr-por`, `poppler-utils`). A imagem Docker já inclui esses programas.
+
 Com Docker, o mesmo efeito é:
 
 ```bash
@@ -82,7 +84,12 @@ Sem token, o chatbot continua recebendo `POST /api/v1/telegram/incoming` e `POST
 2. Entre com o nome do perfil no modo local, ou com Keycloak.
 3. Ligue uma ou mais contas Telegram ao perfil e escolha o tipo padrão.
 4. Envie um PDF, uma foto ou uma mensagem.
-5. Veja as despesas nas abas Pessoal, Comercial e Sítio.
+5. O aplicativo lê o PDF ou a foto primeiro no próprio servidor: texto do PDF e leitura local da foto. A API GPT só entra se essa leitura não achar as linhas e se `OPENAI_API_KEY` estiver preenchida. O pedido é pequeno: manda o texto já lido, ou uma imagem reduzida. Se a leitura local já achou as linhas, o arquivo não vai para a API.
+6. Cada linha vira uma despesa ligada ao mesmo comprovante. O sistema procura no Postgres um estabelecimento ou uma descrição já classificados e repete o tipo e a categoria. Estabelecimento novo fica sem classificação, para revisão.
+7. Revise as linhas extraídas. Se um campo não puder ser lido, ele fica vazio e a linha aparece para revisão. Nenhum valor é inventado. Ao classificar uma linha, o aplicativo aprende esse estabelecimento.
+8. Veja as despesas nas abas Pessoal, Comercial e Sítio.
+
+PDF só com imagem, sem texto legível, depende do OCR. Se mesmo assim nada for lido, o comprovante fica guardado e a tela diz que nenhuma despesa foi encontrada. Sem `OPENAI_API_KEY`, a API GPT não é chamada.
 
 A página `/telegram/app` é o login do Mini App: usuário e senha do Keycloak; dentro do Telegram, a conta fica ligada ao perfil.
 
@@ -99,5 +106,6 @@ pytest
 
 - URL, realm e client do Keycloak de produção
 - Token do bot Telegram
+- `OPENAI_API_KEY`, só para comprovante que a leitura local não conseguir ler
 
 Enquanto isso, o modo local e os placeholders de `.env.example` bastam para subir o registro.

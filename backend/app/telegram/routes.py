@@ -161,7 +161,12 @@ async def process_telegram_update(update: dict, db: Session) -> Optional[dict]:
         original_filename = document.get("file_name") or name
         content_type = document.get("mime_type") or "application/octet-stream"
         stored_path = save_bytes(data, original_filename, content_type)
-        source = "pdf" if original_filename.lower().endswith(".pdf") else "upload"
+        if content_type.startswith("image/") or original_filename.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif")):
+            source = "photo"
+        elif content_type == "application/pdf" or original_filename.lower().endswith(".pdf"):
+            source = "pdf"
+        else:
+            source = "upload"
     elif settings.telegram_ready and message.get("photo"):
         photo = message["photo"][-1]
         data, name = await download_telegram_file(photo["file_id"])

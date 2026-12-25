@@ -1,12 +1,13 @@
 from fastapi.testclient import TestClient
 
-from app.db import Base, engine
+from app.db import Base, engine, ensure_schema
 from app.main import app
 
 
 def setup_module():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    ensure_schema()
 
 
 def login(client: TestClient, nome: str = "Adriano"):
@@ -114,7 +115,9 @@ def test_upload_pdf_and_list_by_kind():
         )
         assert resposta.status_code == 200
         corpo = resposta.json()
-        assert corpo["expense_kind"] == "personal"
-        assert corpo["original_filename"] == "conta.pdf"
+        assert corpo["receipt"]["expense_kind"] == "personal"
+        assert corpo["receipt"]["original_filename"] == "conta.pdf"
+        assert corpo["receipt"]["extraction_status"] in {"none", "failed"}
+        assert "Nenhuma despesa encontrada" in corpo["message"]
         lista = client.get("/api/v1/expenses?kind=personal")
-        assert any(item["description"] == "conta de luz" for item in lista.json()["items"])
+        assert lista.json()["items"] == []

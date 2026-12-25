@@ -13,7 +13,7 @@ from app.accounting.routes import router as accounting_router
 from app.auth.routes import router as auth_router
 from app.chatbot.routes import router as chatbot_router
 from app.config import get_settings
-from app.db import Base, engine
+from app.db import Base, engine, ensure_schema
 from app.telegram.routes import poll_telegram, router as telegram_router
 
 settings = get_settings()
@@ -48,6 +48,7 @@ def static_dir() -> Optional[Path]:
 async def startup() -> None:
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    ensure_schema()
     global _polling_task
     if settings.telegram_ready and settings.telegram_polling:
         _polling_task = asyncio.create_task(poll_telegram())

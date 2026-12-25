@@ -2,13 +2,17 @@ import { FormEvent, useEffect, useState } from "react";
 import {
   Expense,
   ExpenseKind,
+  Receipt,
   TelegramLink,
   apagarVinculo,
+  classificarDespesa,
   criarVinculo,
   enviarDespesa,
+  listarComprovantes,
   listarDespesas,
   listarVinculos,
   perfil,
+  urlDoComprovante,
 } from "./api";
 import {
   AuthConfig,
@@ -129,14 +133,16 @@ function Painel({ nome, onSair }: { nome: string; onSair: () => void }) {
     commercial: [],
     sitio: [],
   });
+  const [comprovantes, setComprovantes] = useState<Receipt[]>([]);
   const [aba, setAba] = useState<ExpenseKind>("personal");
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
 
   async function recarregar() {
-    const [links, despesas] = await Promise.all([listarVinculos(), listarDespesas()]);
+    const [links, despesas, recibos] = await Promise.all([listarVinculos(), listarDespesas(), listarComprovantes()]);
     setVinculos(links);
     setGrupos(despesas.groups);
+    setComprovantes(recibos.items);
   }
 
   useEffect(() => {
@@ -152,6 +158,8 @@ function Painel({ nome, onSair }: { nome: string; onSair: () => void }) {
         </div>
         <button type="button" className="secundario" onClick={onSair}>Sair</button>
       </header>
+      {aviso ? <p className="ok">{aviso}</p> : null}
+      {erro ? <p className="erro">{erro}</p> : null}
 
       <section className="cartao">
         <h2>Contas Telegram</h2>
@@ -186,11 +194,58 @@ function Painel({ nome, onSair }: { nome: string; onSair: () => void }) {
           vinculos={vinculos}
           onEnviar={async (form) => {
             setErro("");
-            await enviarDespesa(form);
+            const resultado = await enviarDespesa(form);
             await recarregar();
-            setAviso("Despesa registrada.");
+            setAviso(resultado.message || "Despesa registrada.");
           }}
         />
+      </section>
+
+      <section className="cartao">
+        <h2>Comprovantes para revisar</h2>
+        <p>Cada PDF ou foto é lido. Um comprovante pode gerar várias despesas, todas ligadas ao mesmo arquivo.</p>
+        <ul className="lista">
+          {comprovantes.map((recibo) => (
+            <li key={recibo.id}>
+              <div>
+                <strong>{recibo.original_filename || `Comprovante ${recibo.id}`}</strong>
+                <div className="nota">
+                  {recibo.extraction_note}
+                  {recibo.extraction_method ? ` · caminho ${recibo.extraction_method}` : ""}
+                </div>
+                {recibo.expenses.length === 0 ? (
+                  recibo.extraction_note.includes("Nenhuma despesa encontrada") ? null : (
+                    <div className="nota">Nenhuma despesa encontrada.</div>
+                  )
+                ) : (
+                  <ul className="sublista">
+                    {recibo.expenses.map((item) => (
+                      <li key={item.id}>
+                        {item.description || "Sem descrição"}
+                        {item.amount ? ` · R$ ${item.amount}` : " · valor não lido"}
+                        {item.expense_date ? ` · ${item.expense_date}` : " · data não lida"}
+                        {item.classified ? ` · ${item.category || "classificada"} · ${item.expense_kind}` : " · sem classificação"}
+                        {item.needs_review ? " · revisar" : ""}
+                        {!item.classified ? (
+                          <ClassificarLinha
+                            despesa={item}
+                            onSalvar={async (payload) => {
+                              setErro("");
+                              await classificarDespesa(item.id, payload);
+                              await recarregar();
+                              setAviso("Classificação guardada. As próximas despesas deste estabelecimento usam o mesmo tipo e a mesma categoria.");
+                            }}
+                          />
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <a href={urlDoComprovante(recibo.id)} target="_blank" rel="noreferrer">Abrir comprovante</a>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="cartao">
@@ -211,20 +266,51 @@ function Painel({ nome, onSair }: { nome: string; onSair: () => void }) {
           {grupos[aba].map((item) => (
             <li key={item.id}>
               <strong>{item.description || item.original_filename || "Sem descrição"}</strong>
-              {item.amount ? ` · R$ ${item.amount}` : ""}
+              {item.amount ? ` · R$ ${item.amount}` : " · valor não lido"}
+              {item.expense_date ? ` · ${item.expense_date}` : ""}
+              {item.classified ? ` · ${item.category}` : " · sem classificação"}
+              {item.needs_review ? " · revisar" : ""}
               <div className="nota">
                 {item.source}
                 {item.telegram_user_id ? ` · Telegram ${item.telegram_user_id}` : ""}
                 {item.telegram_phone ? ` · ${item.telegram_phone}` : ""}
                 {item.original_filename ? ` · ${item.original_filename}` : ""}
+                {item.receipt_id ? ` · comprovante ${item.receipt_id}` : ""}
               </div>
             </li>
           ))}
         </ul>
       </section>
-      {aviso ? <p className="ok">{aviso}</p> : null}
-      {erro ? <p className="erro">{erro}</p> : null}
     </main>
+  );
+}
+
+function ClassificarLinha({
+  despesa,
+  onSalvar,
+}: {
+  despesa: Expense;
+  onSalvar: (payload: { expense_kind: ExpenseKind; category: string }) => Promise<void>;
+}) {
+  const [categoria, setCategoria] = useState("");
+  const [tipo, setTipo] = useState<ExpenseKind>(despesa.expense_kind);
+  return (
+    <form
+      className="classificar"
+      onSubmit={async (evento) => {
+        evento.preventDefault();
+        if (!categoria.trim()) return;
+        await onSalvar({ expense_kind: tipo, category: categoria.trim() });
+      }}
+    >
+      <input value={categoria} onChange={(e) => setCategoria(e.target.value)} placeholder="Categoria" required />
+      <select value={tipo} onChange={(e) => setTipo(e.target.value as ExpenseKind)}>
+        {TIPOS.map((item) => (
+          <option key={item.id} value={item.id}>{item.label}</option>
+        ))}
+      </select>
+      <button type="submit">Classificar</button>
+    </form>
   );
 }
 

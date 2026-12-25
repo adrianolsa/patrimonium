@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     telegram_bot_username: str = ""
     telegram_polling: bool = False
 
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+    openai_base_url: str = "https://api.openai.com/v1"
+
     @property
     def cors_origin_list(self) -> List[str]:
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]

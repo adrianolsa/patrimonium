@@ -39,6 +39,9 @@ fi
 # shellcheck disable=SC1091
 source backend/.venv/bin/activate
 pip install -q -r backend/requirements.txt
+if ! command -v tesseract >/dev/null 2>&1; then
+  echo "Aviso: tesseract não está instalado. Fotos e PDFs digitalizados podem não ser lidos."
+fi
 
 export DATABASE_URL="${DATABASE_URL:-postgresql+psycopg://patrimonium:patrimonium_local@localhost:5432/patrimonium}"
 export UPLOAD_DIR="${UPLOAD_DIR:-$ROOT/data/uploads}"

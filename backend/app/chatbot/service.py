@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.accounting.service import expense_payload, record_linked_telegram_expense
+from app.accounting.service import record_linked_telegram_expense
 from app.config import get_settings
 from app.telegram.oidc import authorization_url
 
@@ -35,7 +35,7 @@ def tratar_entrada(
         url = authorization_url(telegram_user_id, chat_id, "personal")
         return {"ok": True, "login_url": url, "resposta": f"Entre pelo Keycloak: {url}"}
     try:
-        expense = record_linked_telegram_expense(
+        payload = record_linked_telegram_expense(
             db,
             telegram_user_id=telegram_user_id,
             telegram_username=telegram_username,
@@ -55,6 +55,8 @@ def tratar_entrada(
                 "resposta": "Esta conta Telegram ainda não está ligada a um perfil. A despesa não foi registrada.",
             }
         raise
-    payload = expense_payload(expense)
-    payload["resposta"] = f"Despesa registrada como {expense.expense_kind}."
+    if stored_path:
+        payload["resposta"] = payload.get("message") or "Comprovante recebido."
+        return payload
+    payload["resposta"] = payload.get("message") or "Despesa registrada."
     return payload

@@ -7,11 +7,18 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.accounting.deps import current_profile, require_kind
-from app.accounting.service import expense_payload, list_expenses, record_expense
+from app.accounting.service import (
+    classify_expense,
+    expense_payload,
+    list_expenses,
+    list_receipts,
+    record_expense,
+    record_receipt_with_extraction,
+)
 from app.db import get_db
 from app.files import save_upload
-from app.models import Expense, Profile, TelegramLink
-from app.schemas import ProfileUpdate
+from app.models import Expense, Profile, Receipt, TelegramLink
+from app.schemas import ClassifyIn, ProfileUpdate
 
 router = APIRouter()
 
@@ -78,6 +85,19 @@ async def create_expense(
     texto = description.strip() or message.strip()
     if not texto and not stored_path:
         raise HTTPException(status_code=400, detail="Envie um PDF, uma foto ou uma mensagem.")
+    if stored_path and source in {"pdf", "photo"}:
+        return record_receipt_with_extraction(
+            db,
+            profile_id=profile.id,
+            expense_kind=kind,
+            source=source,
+            stored_path=stored_path,
+            original_filename=original_filename,
+            content_type=content_type,
+            telegram_user_id=link.telegram_user_id if link else "",
+            telegram_username=link.telegram_username if link else "",
+            telegram_phone=link.phone if link else "",
+        )
     valor = None
     if amount.strip():
         try:
@@ -98,7 +118,43 @@ async def create_expense(
         content_type=content_type,
         stored_path=stored_path,
     )
-    return expense_payload(expense)
+    payload = expense_payload(expense)
+    return {
+        **payload,
+        "message": "Despesa registrada.",
+        "expenses": [payload],
+    }
+
+
+@router.post("/api/v1/expenses/{expense_id}/classify")
+def classify(
+    expense_id: int,
+    body: ClassifyIn,
+    profile: Profile = Depends(current_profile),
+    db: Session = Depends(get_db),
+):
+    return classify_expense(db, profile, expense_id, body.expense_kind, body.category)
+
+
+@router.get("/api/v1/receipts")
+def get_receipts(profile: Profile = Depends(current_profile), db: Session = Depends(get_db)):
+    return {"items": list_receipts(db, profile)}
+
+
+@router.get("/api/v1/receipts/{receipt_id}/file")
+def download_receipt(receipt_id: int, profile: Profile = Depends(current_profile), db: Session = Depends(get_db)):
+    receipt = db.query(Receipt).filter(Receipt.id == receipt_id, Receipt.profile_id == profile.id).one_or_none()
+    if not receipt or not receipt.stored_path:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado")
+    path = Path(receipt.stored_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado")
+    return FileResponse(
+        path,
+        filename=receipt.original_filename or path.name,
+        media_type=receipt.content_type or None,
+        content_disposition_type="inline",
+    )
 
 
 @router.get("/api/v1/expenses/{expense_id}/file")

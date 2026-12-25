@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,11 @@ class TelegramLinkIn(BaseModel):
     expense_kind: str
 
 
+class ClassifyIn(BaseModel):
+    expense_kind: str
+    category: str = Field(min_length=1, max_length=80)
+
+
 class TelegramIncoming(BaseModel):
     telegram_user_id: str
     telegram_username: str = ""
@@ -36,10 +41,16 @@ class TelegramIncoming(BaseModel):
 
 class ExpenseOut(BaseModel):
     id: int
+    receipt_id: Optional[int] = None
     expense_kind: str
     source: str
     description: str
     amount: Optional[Decimal]
+    expense_date: Optional[Union[date, str]] = None
+    needs_review: bool = False
+    category: str = ""
+    merchant: str = ""
+    classified: bool = False
     telegram_user_id: str
     telegram_username: str
     telegram_phone: str
