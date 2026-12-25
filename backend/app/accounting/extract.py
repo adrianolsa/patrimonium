@@ -266,12 +266,4 @@ def extract_receipt(path: str, content_type: str = "", filename: str = "") -> Ex
         nota = "Nenhuma despesa encontrada. O comprovante foi guardado, mas não havia texto legível."
     else:
         nota = "Nenhuma despesa encontrada no comprovante."
-    if not _gpt_configured():
-        nota += " A API GPT não foi chamada porque OPENAI_API_KEY não está configurada."
     return ExtractionResult(text=texto, lines=[], note=nota, status="none", method="none")
-
-
-def _gpt_configured() -> bool:
-    from app.config import get_settings
-
-    return bool(get_settings().openai_api_key.strip())

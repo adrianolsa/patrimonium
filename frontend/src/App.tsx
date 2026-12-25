@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   Expense,
   ExpenseKind,
@@ -137,6 +137,8 @@ function Painel({ nome, onSair }: { nome: string; onSair: () => void }) {
   const [aba, setAba] = useState<ExpenseKind>("personal");
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
+  const revisao = useRef<HTMLElement | null>(null);
+  const [rolarRevisao, setRolarRevisao] = useState(false);
 
   async function recarregar() {
     const [links, despesas, recibos] = await Promise.all([listarVinculos(), listarDespesas(), listarComprovantes()]);
@@ -148,6 +150,15 @@ function Painel({ nome, onSair }: { nome: string; onSair: () => void }) {
   useEffect(() => {
     recarregar().catch((err) => setErro(err instanceof Error ? err.message : "Falha ao carregar"));
   }, []);
+
+  useEffect(() => {
+    if (!rolarRevisao) return;
+    const quadro = window.requestAnimationFrame(() => {
+      revisao.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setRolarRevisao(false);
+    });
+    return () => window.cancelAnimationFrame(quadro);
+  }, [rolarRevisao, comprovantes]);
 
   return (
     <main className="pagina">
@@ -197,12 +208,14 @@ function Painel({ nome, onSair }: { nome: string; onSair: () => void }) {
             const resultado = await enviarDespesa(form);
             await recarregar();
             setAviso(resultado.message || "Despesa registrada.");
+            setRolarRevisao(true);
           }}
         />
       </section>
 
-      <section className="cartao">
+      <section className="cartao" ref={revisao}>
         <h2>Comprovantes para revisar</h2>
+        {aviso ? <p className="ok">{aviso}</p> : null}
         <p>Cada PDF ou foto é lido. Um comprovante pode gerar várias despesas, todas ligadas ao mesmo arquivo.</p>
         <ul className="lista">
           {comprovantes.map((recibo) => (
