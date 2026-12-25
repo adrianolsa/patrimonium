@@ -1,0 +1,25 @@
+:root {
+  color: #1c2830;
+  background: #eef3f0;
+  font-family: "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
+.pagina { width: min(960px, 100%); margin: 0 auto; padding: 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.acesso { min-height: 100vh; align-content: center; }
+.cartao { background: #fff; border: 1px solid #d5dee6; border-radius: 14px; padding: 1.1rem 1.2rem; }
+.topo { display: flex; justify-content: space-between; gap: 1rem; align-items: center; flex-wrap: wrap; }
+h1, h2, p { margin-top: 0; }
+form, .grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+label { display: grid; gap: 0.3rem; min-width: 0; }
+input, select, textarea, button { font: inherit; padding: 0.65rem 0.75rem; border-radius: 8px; border: 1px solid #c5d0d8; min-width: 0; max-width: 100%; }
+button { background: #1f4d3a; color: #fff; border: 0; cursor: pointer; }
+button.secundario { background: #e7eee9; color: #1f4d3a; }
+button.ativa { background: #1f4d3a; color: #fff; }
+.abas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; }
+.lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+.lista li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; border-top: 1px solid #edf1f4; padding-top: 0.6rem; overflow-wrap: anywhere; }
+.nota { color: #5c6b76; font-size: 0.92rem; }
+.erro { color: #9d2c2c; }
+.ok { color: #1e6b45; }
